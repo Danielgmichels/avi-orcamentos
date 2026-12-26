@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Client, Document as DocumentType, PaymentMethod } from '@/types/database';
 import { getNextCode, createDocumentRecord, updateDocumentRecord } from '@/lib/services/documents';
 import { ClientAutocomplete } from '@/components/clients/ClientAutocomplete';
+import { SpotlightCallout } from '@/components/changelog/SpotlightCallout';
 import { formatCurrency } from '@/utils/formatters';
 import { 
   X, 
@@ -25,6 +26,12 @@ interface ReciboModalProps {
   documentToEdit?: DocumentType | null;
   defaultPixKey?: string;
   initialClient?: Client | null;
+  isSpotlightActive?: boolean;
+  spotlightStepLabel?: string;
+  spotlightTitle?: string;
+  spotlightDescription?: string;
+  onPrevSpotlight?: () => void;
+  onDismissSpotlight?: () => void;
 }
 
 export const ReciboModal: React.FC<ReciboModalProps> = ({
@@ -36,6 +43,12 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
   documentToEdit,
   defaultPixKey = '47 99659-4199',
   initialClient,
+  isSpotlightActive = false,
+  spotlightStepLabel,
+  spotlightTitle,
+  spotlightDescription,
+  onPrevSpotlight,
+  onDismissSpotlight,
 }) => {
   const [code, setCode] = useState('');
   const [issueDate, setIssueDate] = useState(new Date().toISOString().split('T')[0]);
@@ -284,7 +297,14 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
           </div>
 
           {/* Valor do Serviço e Custo Opcional */}
-          <div className="p-4 bg-orange-50/60 rounded-2xl border border-orange-200 space-y-3 min-w-0">
+          <div
+            id="recibo-cost-panel"
+            className={`p-4 bg-orange-50/60 rounded-2xl border space-y-3 min-w-0 transition-all ${
+              isSpotlightActive
+                ? 'border-avi-orange ring-4 ring-avi-orange/70 shadow-xl'
+                : 'border-orange-200'
+            }`}
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="min-w-0">
                 <label className="block text-xs font-bold text-avi-orange uppercase tracking-wider mb-1">
@@ -342,6 +362,17 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
                 ).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
+
+            {isSpotlightActive && (
+              <SpotlightCallout
+                stepLabel={spotlightStepLabel}
+                title={spotlightTitle || 'Custo de Material no Recibo'}
+                description={spotlightDescription || ''}
+                onPrev={onPrevSpotlight}
+                onNext={onDismissSpotlight}
+                nextLabel="Concluir"
+              />
+            )}
           </div>
 
           {/* Forma de Pagamento & Chave PIX */}

@@ -1,21 +1,24 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, Clock, FileCheck, Sparkles, TrendingUp, Wrench, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileCheck, TrendingUp, Wrench, X } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 import {
   FinancialSummary,
   getCostAndProfitForFilter,
   StatusFilterValue,
 } from '@/utils/documentStats';
+import { SpotlightCallout } from '@/components/changelog/SpotlightCallout';
 
 interface FinancialSummaryCardsProps {
   summary: FinancialSummary;
   statusFilter: StatusFilterValue;
   onToggleStatusFilter: (status: 'PAGO' | 'APROVADO' | 'PENDENTE') => void;
   isSpotlightActive?: boolean;
+  spotlightStepLabel?: string;
   spotlightTitle?: string;
   spotlightDescription?: string;
+  onNextSpotlight?: () => void;
   onDismissSpotlight?: () => void;
 }
 
@@ -24,8 +27,10 @@ export const FinancialSummaryCards: React.FC<FinancialSummaryCardsProps> = ({
   statusFilter,
   onToggleStatusFilter,
   isSpotlightActive = false,
+  spotlightStepLabel,
   spotlightTitle,
   spotlightDescription,
+  onNextSpotlight,
   onDismissSpotlight,
 }) => {
   const cards = [
@@ -203,24 +208,14 @@ export const FinancialSummaryCards: React.FC<FinancialSummaryCardsProps> = ({
 
         {/* Balão explicativo do Spotlight */}
         {isSpotlightActive && (
-          <div className="mt-2 p-3 rounded-xl bg-avi-green text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-lg">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>{spotlightTitle || 'Novidade no painel'}</span>
-              </div>
-              {spotlightDescription && (
-                <p className="text-xs text-white/95 leading-relaxed">{spotlightDescription}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={onDismissSpotlight}
-              className="px-3.5 py-1.5 rounded-lg bg-white text-avi-green-dark font-bold text-xs hover:bg-emerald-50 transition-colors shrink-0 self-end sm:self-center"
-            >
-              Entendi
-            </button>
-          </div>
+          <SpotlightCallout
+            stepLabel={spotlightStepLabel}
+            title={spotlightTitle || 'Novidade no painel'}
+            description={spotlightDescription || ''}
+            onNext={onNextSpotlight || onDismissSpotlight}
+            nextLabel={onNextSpotlight ? 'Próximo' : 'Entendi'}
+            onSkip={onNextSpotlight ? onDismissSpotlight : undefined}
+          />
         )}
       </div>
     </div>

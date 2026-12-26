@@ -87,10 +87,10 @@ export default function Home() {
   const [clientForNewDoc, setClientForNewDoc] = useState<Client | null>(null);
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
 
-  // Novidades e destaque interativo (Spotlight)
+  // Novidades e destaque interativo (Spotlight em etapas)
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [hasUnreadRelease, setHasUnreadRelease] = useState(false);
-  const [isSpotlightActive, setIsSpotlightActive] = useState(false);
+  const [spotlightStepIndex, setSpotlightStepIndex] = useState<number | null>(null);
 
   // Carrega dados do usuário e banco
   const loadData = useCallback(async () => {
@@ -165,22 +165,65 @@ export default function Home() {
     setIsWhatsNewOpen(false);
   };
 
+  const spotlightSteps = CURRENT_RELEASE.spotlightSteps || [];
+  const activeSpotlightStep =
+    spotlightStepIndex !== null ? spotlightSteps[spotlightStepIndex] || null : null;
+
+  const scrollToSpotlightTarget = (targetId: string) => {
+    setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 100);
+  };
+
   const handleShowSpotlight = () => {
     markReleaseAsSeen();
     setIsWhatsNewOpen(false);
     setMainView('DOCUMENTOS');
     setSelectedDetailClientId(null);
-    setIsSpotlightActive(true);
+    setIsReciboModalOpen(false);
+    setSpotlightStepIndex(0);
+    if (spotlightSteps[0]) {
+      scrollToSpotlightTarget(spotlightSteps[0].targetElementId);
+    }
+  };
 
-    setTimeout(() => {
-      const targetId = CURRENT_RELEASE.targetElementId;
-      if (targetId) {
-        document.getElementById(targetId)?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
-      }
-    }, 80);
+  const handleNextSpotlight = () => {
+    if (spotlightStepIndex === null) return;
+    const nextIdx = spotlightStepIndex + 1;
+    if (nextIdx >= spotlightSteps.length) {
+      handleDismissSpotlight();
+      return;
+    }
+
+    const nextStep = spotlightSteps[nextIdx];
+    setSpotlightStepIndex(nextIdx);
+    if (nextStep.targetElementId === 'recibo-cost-panel') {
+      setDocToEdit(null);
+      setClientForNewDoc(null);
+      setIsReciboModalOpen(true);
+    }
+    scrollToSpotlightTarget(nextStep.targetElementId);
+  };
+
+  const handlePrevSpotlight = () => {
+    if (spotlightStepIndex === null || spotlightStepIndex <= 0) return;
+    const prevIdx = spotlightStepIndex - 1;
+    const prevStep = spotlightSteps[prevIdx];
+    setSpotlightStepIndex(prevIdx);
+    if (prevStep.targetElementId === 'cost-profit-panel') {
+      setIsReciboModalOpen(false);
+    }
+    scrollToSpotlightTarget(prevStep.targetElementId);
+  };
+
+  const handleDismissSpotlight = () => {
+    if (activeSpotlightStep?.targetElementId === 'recibo-cost-panel') {
+      setIsReciboModalOpen(false);
+    }
+    setSpotlightStepIndex(null);
   };
 
   // Logout
@@ -503,10 +546,20 @@ export default function Home() {
           summary={financialSummary}
           statusFilter={statusFilter}
           onToggleStatusFilter={handleToggleStatusFilter}
-          isSpotlightActive={isSpotlightActive}
-          spotlightTitle={CURRENT_RELEASE.spotlightTitle}
-          spotlightDescription={CURRENT_RELEASE.spotlightDescription}
-          onDismissSpotlight={() => setIsSpotlightActive(false)}
+          isSpotlightActive={activeSpotlightStep?.targetElementId === 'cost-profit-panel'}
+          spotlightStepLabel={
+            spotlightSteps.length > 1 && spotlightStepIndex !== null
+              ? `${spotlightStepIndex + 1} de ${spotlightSteps.length}`
+              : undefined
+          }
+          spotlightTitle={activeSpotlightStep?.title}
+          spotlightDescription={activeSpotlightStep?.description}
+          onNextSpotlight={
+            spotlightStepIndex !== null && spotlightStepIndex < spotlightSteps.length - 1
+              ? handleNextSpotlight
+              : undefined
+          }
+          onDismissSpotlight={handleDismissSpotlight}
         />
       </section>
 
@@ -646,6 +699,9 @@ export default function Home() {
         onClose={() => {
           setIsReciboModalOpen(false);
           setClientForNewDoc(null);
+          if (activeSpotlightStep?.targetElementId === 'recibo-cost-panel') {
+            setSpotlightStepIndex(null);
+          }
         }}
         onSaved={handleDocumentSaved}
         clients={clients}
@@ -653,6 +709,18 @@ export default function Home() {
         documentToEdit={docToEdit?.document_type === 'RECIBO' ? docToEdit : null}
         defaultPixKey={profile?.pix_key || '47 99659-4199'}
         initialClient={clientForNewDoc}
+        isSpotlightActive={activeSpotlightStep?.targetElementId === 'recibo-cost-panel'}
+        spotlightStepLabel={
+          spotlightSteps.length > 1 && spotlightStepIndex !== null
+            ? `${spotlightStepIndex + 1} de ${spotlightSteps.length}`
+            : undefined
+        }
+        spotlightTitle={activeSpotlightStep?.title}
+        spotlightDescription={activeSpotlightStep?.description}
+        onPrevSpotlight={
+          spotlightStepIndex !== null && spotlightStepIndex > 0 ? handlePrevSpotlight : undefined
+        }
+        onDismissSpotlight={handleDismissSpotlight}
       />
 
       {/* 3. Modal de Conversão 1-Clique */}
