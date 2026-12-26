@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, Clock, FileCheck, TrendingUp, Wrench, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileCheck, Sparkles, TrendingUp, Wrench, X } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
 import {
   FinancialSummary,
@@ -13,12 +13,20 @@ interface FinancialSummaryCardsProps {
   summary: FinancialSummary;
   statusFilter: StatusFilterValue;
   onToggleStatusFilter: (status: 'PAGO' | 'APROVADO' | 'PENDENTE') => void;
+  isSpotlightActive?: boolean;
+  spotlightTitle?: string;
+  spotlightDescription?: string;
+  onDismissSpotlight?: () => void;
 }
 
 export const FinancialSummaryCards: React.FC<FinancialSummaryCardsProps> = ({
   summary,
   statusFilter,
   onToggleStatusFilter,
+  isSpotlightActive = false,
+  spotlightTitle,
+  spotlightDescription,
+  onDismissSpotlight,
 }) => {
   const cards = [
     {
@@ -111,8 +119,23 @@ export const FinancialSummaryCards: React.FC<FinancialSummaryCardsProps> = ({
         })}
       </div>
 
+      {/* Backdrop escuro quando o spotlight estiver ativo */}
+      {isSpotlightActive && (
+        <div
+          onClick={onDismissSpotlight}
+          className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px] animate-in fade-in duration-150"
+        />
+      )}
+
       {/* Separação Custo x Lucro */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4 shadow-sm space-y-2.5">
+      <div
+        id="cost-profit-panel"
+        className={`bg-white rounded-2xl border p-3 sm:p-4 space-y-2.5 transition-all ${
+          isSpotlightActive
+            ? 'relative z-50 border-avi-orange ring-4 ring-avi-orange/70 shadow-2xl'
+            : 'border-gray-200 shadow-sm'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
             Custo vs Lucro
@@ -177,6 +200,28 @@ export const FinancialSummaryCards: React.FC<FinancialSummaryCardsProps> = ({
             <div className="h-full w-full bg-gray-200" />
           )}
         </div>
+
+        {/* Balão explicativo do Spotlight */}
+        {isSpotlightActive && (
+          <div className="mt-2 p-3 rounded-xl bg-avi-green text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-lg">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>{spotlightTitle || 'Novidade no painel'}</span>
+              </div>
+              {spotlightDescription && (
+                <p className="text-xs text-white/95 leading-relaxed">{spotlightDescription}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onDismissSpotlight}
+              className="px-3.5 py-1.5 rounded-lg bg-white text-avi-green-dark font-bold text-xs hover:bg-emerald-50 transition-colors shrink-0 self-end sm:self-center"
+            >
+              Entendi
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

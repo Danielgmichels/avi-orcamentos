@@ -13,7 +13,10 @@ import {
   LogOut, 
   AlertCircle,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
+import { CHANGELOG_STORAGE_KEY, CURRENT_RELEASE } from '@/data/changelog';
+import { WhatsNewModal } from '@/components/changelog/WhatsNewModal';
 import { Document as DocumentType, Client, Profile } from '@/types/database';
 import {
   getDocuments,
@@ -84,6 +87,11 @@ export default function Home() {
   const [clientForNewDoc, setClientForNewDoc] = useState<Client | null>(null);
   const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
 
+  // Novidades e destaque interativo (Spotlight)
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  const [hasUnreadRelease, setHasUnreadRelease] = useState(false);
+  const [isSpotlightActive, setIsSpotlightActive] = useState(false);
+
   // Carrega dados do usuário e banco
   const loadData = useCallback(async () => {
     try {
@@ -128,6 +136,52 @@ export default function Home() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Exibe novidades automaticamente uma única vez por versão após autenticar
+  useEffect(() => {
+    if (!authChecked || isLoading) return;
+    try {
+      const seenVersion = localStorage.getItem(CHANGELOG_STORAGE_KEY);
+      if (seenVersion !== CURRENT_RELEASE.version) {
+        setHasUnreadRelease(true);
+        setIsWhatsNewOpen(true);
+      }
+    } catch {
+      // Ignora indisponibilidade de localStorage
+    }
+  }, [authChecked, isLoading]);
+
+  const markReleaseAsSeen = () => {
+    try {
+      localStorage.setItem(CHANGELOG_STORAGE_KEY, CURRENT_RELEASE.version);
+    } catch {
+      // Ignora indisponibilidade de localStorage
+    }
+    setHasUnreadRelease(false);
+  };
+
+  const handleDismissWhatsNew = () => {
+    markReleaseAsSeen();
+    setIsWhatsNewOpen(false);
+  };
+
+  const handleShowSpotlight = () => {
+    markReleaseAsSeen();
+    setIsWhatsNewOpen(false);
+    setMainView('DOCUMENTOS');
+    setSelectedDetailClientId(null);
+    setIsSpotlightActive(true);
+
+    setTimeout(() => {
+      const targetId = CURRENT_RELEASE.targetElementId;
+      if (targetId) {
+        document.getElementById(targetId)?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }
+    }, 80);
+  };
 
   // Logout
   const handleLogout = async () => {
@@ -284,8 +338,21 @@ export default function Home() {
           </p>
         </div>
 
-        {/* Sair do Sistema */}
+        {/* Novidades & Sair do Sistema */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsWhatsNewOpen(true)}
+            title="Ver novidades desta versão"
+            className="relative flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold text-avi-green bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition-colors"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span className="hidden sm:inline">Novidades</span>
+            {hasUnreadRelease && (
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-avi-orange ring-2 ring-white" />
+            )}
+          </button>
+
           <button
             type="button"
             onClick={handleLogout}
@@ -436,6 +503,10 @@ export default function Home() {
           summary={financialSummary}
           statusFilter={statusFilter}
           onToggleStatusFilter={handleToggleStatusFilter}
+          isSpotlightActive={isSpotlightActive}
+          spotlightTitle={CURRENT_RELEASE.spotlightTitle}
+          spotlightDescription={CURRENT_RELEASE.spotlightDescription}
+          onDismissSpotlight={() => setIsSpotlightActive(false)}
         />
       </section>
 
@@ -616,6 +687,14 @@ export default function Home() {
           profile={profile}
         />
       )}
+
+      {/* 6. Modal de Novidades da Versão */}
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen}
+        release={CURRENT_RELEASE}
+        onDismiss={handleDismissWhatsNew}
+        onShowSpotlight={handleShowSpotlight}
+      />
     </main>
   );
 }
