@@ -1,9 +1,13 @@
 'use client';
 
 import React from 'react';
-import { CheckCircle2, Clock, FileCheck, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileCheck, TrendingUp, Wrench, X } from 'lucide-react';
 import { formatCurrency } from '@/utils/formatters';
-import { FinancialSummary, StatusFilterValue } from '@/utils/documentStats';
+import {
+  FinancialSummary,
+  getCostAndProfitForFilter,
+  StatusFilterValue,
+} from '@/utils/documentStats';
 
 interface FinancialSummaryCardsProps {
   summary: FinancialSummary;
@@ -61,45 +65,119 @@ export const FinancialSummaryCards: React.FC<FinancialSummaryCardsProps> = ({
     },
   ];
 
-  return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {cards.map((card) => {
-        const isActive = statusFilter === card.status;
-        const Icon = card.Icon;
+  const { cost, profit, total, contextLabel } = getCostAndProfitForFilter(summary, statusFilter);
+  const costPercent = total > 0 ? Math.round((cost / total) * 100) : 0;
+  const profitPercent = total > 0 ? 100 - costPercent : 0;
 
-        return (
-          <button
-            key={card.status}
-            type="button"
-            onClick={() => onToggleStatusFilter(card.status)}
-            title={card.title}
-            className={`p-2.5 sm:p-4 rounded-2xl border text-left transition-all relative overflow-hidden group active:scale-[0.98] ${
-              isActive ? card.activeBoxClass : card.idleBoxClass
-            }`}
-          >
-            <div className="flex items-center justify-between text-gray-500 text-[11px] sm:text-xs mb-1">
-              <span className={`font-semibold truncate ${card.labelClass}`}>{card.label}</span>
-              <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${card.iconClass}`} />
+  return (
+    <div className="space-y-2.5 sm:space-y-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {cards.map((card) => {
+          const isActive = statusFilter === card.status;
+          const Icon = card.Icon;
+
+          return (
+            <button
+              key={card.status}
+              type="button"
+              onClick={() => onToggleStatusFilter(card.status)}
+              title={card.title}
+              className={`p-2.5 sm:p-4 rounded-2xl border text-left transition-all relative overflow-hidden group active:scale-[0.98] ${
+                isActive ? card.activeBoxClass : card.idleBoxClass
+              }`}
+            >
+              <div className="flex items-center justify-between text-gray-500 text-[11px] sm:text-xs mb-1">
+                <span className={`font-semibold truncate ${card.labelClass}`}>{card.label}</span>
+                <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${card.iconClass}`} />
+              </div>
+              <div
+                className={`text-xs sm:text-lg md:text-xl font-black truncate ${card.valueClass}`}
+                title={formatCurrency(card.value)}
+              >
+                {formatCurrency(card.value)}
+              </div>
+              <div className="flex items-center justify-between mt-1">
+                <p className="text-[10px] sm:text-[11px] text-gray-500 truncate">{card.subtitle}</p>
+                {isActive && (
+                  <span
+                    className={`hidden sm:inline-block text-[9px] font-bold px-1 rounded shrink-0 ${card.badgeClass}`}
+                  >
+                    Filtrado
+                  </span>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Separação Custo x Lucro */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-3 sm:p-4 shadow-sm space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+            Custo vs Lucro
+          </span>
+          <span className="text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+            {contextLabel}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          {/* Custos Totais */}
+          <div className="p-2.5 sm:p-3 rounded-xl bg-orange-50/60 border border-orange-200/80">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-orange-800 mb-1">
+              <span className="truncate">Custos Totais</span>
+              <Wrench className="w-3.5 h-3.5 text-avi-orange shrink-0" />
             </div>
             <div
-              className={`text-xs sm:text-lg md:text-xl font-black truncate ${card.valueClass}`}
-              title={formatCurrency(card.value)}
+              className="text-sm sm:text-lg font-black text-gray-900 truncate"
+              title={formatCurrency(cost)}
             >
-              {formatCurrency(card.value)}
+              {formatCurrency(cost)}
             </div>
-            <div className="flex items-center justify-between mt-1">
-              <p className="text-[10px] sm:text-[11px] text-gray-500 truncate">{card.subtitle}</p>
-              {isActive && (
-                <span
-                  className={`hidden sm:inline-block text-[9px] font-bold px-1 rounded shrink-0 ${card.badgeClass}`}
-                >
-                  Filtrado
-                </span>
-              )}
+            <p className="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 truncate">
+              Material ({costPercent}% do total)
+            </p>
+          </div>
+
+          {/* Lucros Totais */}
+          <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-800 mb-1">
+              <span className="truncate">Lucros Totais</span>
+              <TrendingUp className="w-3.5 h-3.5 text-avi-green shrink-0" />
             </div>
-          </button>
-        );
-      })}
+            <div
+              className="text-sm sm:text-lg font-black text-avi-green truncate"
+              title={formatCurrency(profit)}
+            >
+              {formatCurrency(profit)}
+            </div>
+            <p className="text-[10px] sm:text-[11px] text-gray-500 mt-0.5 truncate">
+              Mão de obra ({profitPercent}% margem)
+            </p>
+          </div>
+        </div>
+
+        {/* Barra proporcional */}
+        <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden flex">
+          {total > 0 ? (
+            <>
+              <div
+                className="h-full bg-avi-orange transition-all duration-300"
+                style={{ width: `${costPercent}%` }}
+                title={`Custos: ${costPercent}%`}
+              />
+              <div
+                className="h-full bg-avi-green transition-all duration-300"
+                style={{ width: `${profitPercent}%` }}
+                title={`Lucro: ${profitPercent}%`}
+              />
+            </>
+          ) : (
+            <div className="h-full w-full bg-gray-200" />
+          )}
+        </div>
+      </div>
     </div>
   );
 };

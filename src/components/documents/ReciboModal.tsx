@@ -43,6 +43,7 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
   const [location, setLocation] = useState('');
   const [serviceDescription, setServiceDescription] = useState('');
   const [totalAmount, setTotalAmount] = useState<string | number>('');
+  const [materialCost, setMaterialCost] = useState<string | number>('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('PIX');
   const [pixKey, setPixKey] = useState(defaultPixKey);
   const [status, setStatus] = useState<'PAGO' | 'PENDENTE'>('PAGO');
@@ -65,8 +66,14 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
 
       if (documentToEdit.items && documentToEdit.items.length > 0) {
         setServiceDescription(documentToEdit.items.map((i) => i.title).join('; '));
+        const existingCost = documentToEdit.items.reduce(
+          (acc, item) => acc + (Number(item.material_cost) || 0),
+          0
+        );
+        setMaterialCost(existingCost > 0 ? existingCost : '');
       } else {
         setServiceDescription(documentToEdit.notes || '');
+        setMaterialCost('');
       }
     } else {
       getNextCode('RECIBO').then((nextCode) => setCode(nextCode));
@@ -75,6 +82,7 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
       setLocation(initialClient?.default_location || '');
       setServiceDescription('');
       setTotalAmount('');
+      setMaterialCost('');
       setPaymentMethod('PIX');
       setPixKey(defaultPixKey);
       setStatus('PAGO');
@@ -99,6 +107,9 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
       return;
     }
 
+    const custoMaterial = Math.min(valor, Math.max(0, parseFloat(String(materialCost)) || 0));
+    const lucroMaoDeObra = Math.max(0, valor - custoMaterial);
+
     setIsLoading(true);
     setError(null);
 
@@ -107,8 +118,8 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
         {
           title: serviceDescription.trim(),
           object_description: null,
-          material_cost: 0,
-          labor_cost: valor,
+          material_cost: custoMaterial,
+          labor_cost: lucroMaoDeObra,
           total_cost: valor,
         },
       ];
@@ -272,25 +283,64 @@ export const ReciboModal: React.FC<ReciboModalProps> = ({
             />
           </div>
 
-          {/* Valor do Serviço em Destaque */}
-          <div className="p-4 bg-orange-50/60 rounded-2xl border border-orange-200 space-y-2 min-w-0">
-            <label className="block text-xs font-bold text-avi-orange uppercase tracking-wider">
-              Valor do Serviço (R$) <span className="text-red-500">*</span>
-            </label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none font-bold text-gray-500 text-sm">
-                R$
+          {/* Valor do Serviço e Custo Opcional */}
+          <div className="p-4 bg-orange-50/60 rounded-2xl border border-orange-200 space-y-3 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <label className="block text-xs font-bold text-avi-orange uppercase tracking-wider mb-1">
+                  Valor Total (R$) <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none font-bold text-gray-500 text-sm">
+                    R$
+                  </span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={totalAmount}
+                    onChange={(e) => setTotalAmount(e.target.value)}
+                    placeholder="100,00"
+                    className="w-full min-w-0 pl-10 pr-3 py-2.5 bg-white border border-orange-300 rounded-xl text-lg font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-avi-orange"
+                  />
+                </div>
+              </div>
+
+              <div className="min-w-0">
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Custo de Material (R$) <span className="text-gray-400 font-normal">(opcional)</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none font-semibold text-gray-400 text-sm">
+                    R$
+                  </span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={materialCost}
+                    onChange={(e) => setMaterialCost(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full min-w-0 pl-10 pr-3 py-2.5 bg-white border border-gray-200 rounded-xl text-base font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-avi-green"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-gray-600 pt-1 border-t border-orange-200/70">
+              <span>Apenas para controle interno de custos e lucro (não aparece no PDF).</span>
+              <span className="font-bold text-avi-green shrink-0 ml-2">
+                Lucro: R${' '}
+                {Math.max(
+                  0,
+                  (parseFloat(String(totalAmount)) || 0) -
+                    Math.min(
+                      parseFloat(String(totalAmount)) || 0,
+                      Math.max(0, parseFloat(String(materialCost)) || 0)
+                    )
+                ).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={totalAmount}
-                onChange={(e) => setTotalAmount(e.target.value)}
-                placeholder="100,00"
-                className="w-full min-w-0 pl-10 pr-3 py-2.5 bg-white border border-orange-300 rounded-xl text-lg font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-avi-orange"
-              />
             </div>
           </div>
 

@@ -39,6 +39,31 @@ export function hasLinkedPaidReceipt(
   );
 }
 
+export interface CostAndProfit {
+  cost: number;
+  profit: number;
+}
+
+/**
+ * Extrai custo de material e lucro (mão de obra / líquido) de um documento.
+ * Documentos sem itens detalhados assumem custo 0 e lucro igual ao total.
+ */
+export function getDocumentCostAndProfit(doc: DocumentType): CostAndProfit {
+  const total = Math.max(0, Number(doc.total_amount || 0));
+  if (!doc.items || doc.items.length === 0) {
+    return { cost: 0, profit: total };
+  }
+
+  const rawMaterial = doc.items.reduce(
+    (acc, item) => acc + Math.max(0, Number(item.material_cost || 0)),
+    0
+  );
+  const cost = Math.min(total, rawMaterial);
+  const profit = Math.max(0, total - cost);
+
+  return { cost, profit };
+}
+
 export interface FinancialSummary {
   docsPago: DocumentType[];
   /** Orçamentos APROVADOS que ainda não possuem recibo pago vinculado (a executar/faturar) */
@@ -50,6 +75,12 @@ export interface FinancialSummary {
   totalPago: number;
   totalAprovado: number;
   totalPendente: number;
+  costPago: number;
+  profitPago: number;
+  costAprovado: number;
+  profitAprovado: number;
+  costPendente: number;
+  profitPendente: number;
 }
 
 /**
@@ -71,6 +102,19 @@ export function calculateFinancialSummary(
   const sumAmount = (list: DocumentType[]) =>
     list.reduce((acc, curr) => acc + Number(curr.total_amount || 0), 0);
 
+  const sumCostAndProfit = (list: DocumentType[]) =>
+    list.reduce(
+      (acc, doc) => {
+        const { cost, profit } = getDocumentCostAndProfit(doc);
+        return { cost: acc.cost + cost, profit: acc.profit + profit };
+      },
+      { cost: 0, profit: 0 }
+    );
+
+  const paidBreakdown = sumCostAndProfit(docsPago);
+  const approvedBreakdown = sumCostAndProfit(docsAprovadoPendentes);
+  const pendingBreakdown = sumCostAndProfit(docsPendente);
+
   return {
     docsPago,
     docsAprovadoPendentes,
@@ -80,10 +124,44 @@ export function calculateFinancialSummary(
     totalPago: sumAmount(docsPago),
     totalAprovado: sumAmount(docsAprovadoPendentes),
     totalPendente: sumAmount(docsPendente),
+    costPago: paidBreakdown.cost,
+    profitPago: paidBreakdown.profit,
+    costAprovado: approvedBreakdown.cost,
+    profitAprovado: approvedBreakdown.profit,
+    costPendente: pendingBreakdown.cost,
+    profitPendente: pendingBreakdown.profit,
   };
 }
 
 export type StatusFilterValue = 'TODOS' | 'PAGO' | 'APROVADO' | 'PENDENTE';
+
+export function getCostAndProfitForFilter(
+  summary: FinancialSummary,
+  statusFilter: StatusFilterValue
+): { cost: number; profit: number; total: number; contextLabel: string } {
+  if (statusFilter === 'APROVADO') {
+    return {
+      cost: summary.costAprovado,
+      profit: summary.profitAprovado,
+      total: summary.totalAprovado,
+      contextLabel: 'Previsto (Aprovados)',
+    };
+  }
+  if (statusFilter === 'PENDENTE') {
+    return {
+      cost: summary.costPendente,
+      profit: summary.profitPendente,
+      total: summary.totalPendente,
+      contextLabel: 'Estimado (Aguardando)',
+    };
+  }
+  return {
+    cost: summary.costPago,
+    profit: summary.profitPago,
+    total: summary.totalPago,
+    contextLabel: 'Realizado (Recebido)',
+  };
+}
 
 /**
  * Filtra uma lista de documentos por aba (tipo), card financeiro (status) e busca textual.

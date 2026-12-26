@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { Document as DocumentType } from '@/types/database';
 import { formatDate } from './formatters';
+import { getDocumentCostAndProfit } from './documentStats';
 
 export function exportDocumentsToExcel(documents: DocumentType[], filenamePrefix = 'Relatorio_AVI') {
   const rows = documents.map((doc) => {
@@ -9,6 +10,7 @@ export function exportDocumentsToExcel(documents: DocumentType[], filenamePrefix
       doc.items && doc.items.length > 0
         ? doc.items.map((i) => i.title).join(' | ')
         : doc.notes || '';
+    const { cost, profit } = getDocumentCostAndProfit(doc);
 
     return {
       Código: doc.code,
@@ -20,6 +22,8 @@ export function exportDocumentsToExcel(documents: DocumentType[], filenamePrefix
       'Serviços Realizados': servicosTexto,
       Status: doc.status,
       'Forma de Pagamento': doc.payment_method || '-',
+      'Custo Material (R$)': cost,
+      'Lucro / Mão de Obra (R$)': profit,
       'Valor Total (R$)': Number(doc.total_amount) || 0,
     };
   });
@@ -37,6 +41,8 @@ export function exportDocumentsToExcel(documents: DocumentType[], filenamePrefix
     { wch: 40 }, // Serviços
     { wch: 12 }, // Status
     { wch: 18 }, // Pagamento
+    { wch: 18 }, // Custo Material
+    { wch: 22 }, // Lucro / Mão de Obra
     { wch: 16 }, // Valor
   ];
 
